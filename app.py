@@ -246,40 +246,75 @@ def f1_bar(data, name_col, title):
     return style(fig, 60 + 52 * len(d))
 
 
-# ==========================================
-# LOAD DATA
-# ==========================================
+
 
 @st.cache_data
 def load_data():
 
-    predictions = pd.read_csv(BASE / "predictions.csv")
-    analysis = pd.read_csv(BASE / "test_prediction_analysis.csv")
-    test = pd.read_csv(BASE / "test.csv")
+    prediction_path = BASE / "predictions.csv"
+    analysis_path = BASE / "test_prediction_analysis.csv"
+    test_path = BASE / "test.csv"
 
-    if not predictions["transaction_id"].equals(
-        test["transaction_id"]
-    ):
-        raise ValueError("Transaction ID order does not match test.csv")
+    # LOCAL MODE: Use actual competition files when available
+    if all(p.exists() for p in [
+        prediction_path, analysis_path, test_path
+    ]):
+        predictions = pd.read_csv(prediction_path)
+        analysis = pd.read_csv(analysis_path)
+        test = pd.read_csv(test_path)
 
-    if not analysis["transaction_id"].equals(
-        test["transaction_id"]
-    ):
-        raise ValueError("Analysis file order does not match test.csv")
+        if not predictions["transaction_id"].equals(test["transaction_id"]):
+            raise ValueError("Transaction ID order does not match test.csv")
 
-    df = test.merge(
-        analysis,
-        on="transaction_id",
-        validate="one_to_one"
-    )
+        if not analysis["transaction_id"].equals(test["transaction_id"]):
+            raise ValueError("Analysis file order does not match test.csv")
 
-    return predictions, df
+        df = test.merge(
+            analysis,
+            on="transaction_id",
+            validate="one_to_one"
+        )
+
+        return predictions, df
+
+    # PUBLIC MODE: Synthetic demonstration data
+    rng = np.random.default_rng(42)
+    total_demo = 120
+
+    probabilities = rng.beta(1.2, 5, total_demo)
+    predicted = (probabilities >= THRESHOLD).astype(int)
+
+    df = pd.DataFrame({
+        "transaction_id": [
+            f"DEMO-{i:04d}" for i in range(1, total_demo + 1)
+        ],
+        "transaction_type": rng.choice(
+            ["Online", "POS", "UPI", "ATM"], total_demo
+        ),
+        "fraud_probability": probabilities,
+        "predicted_fraud": predicted,
+        "transaction_amount": rng.integers(100, 50000, total_demo),
+        "device_type": rng.choice(
+            ["Mobile", "Desktop", "Tablet"], total_demo
+        ),
+        "location_risk": rng.choice(
+            ["Low", "Medium", "High"], total_demo
+        ),
+        "merchant_risk": rng.choice(
+            ["Low", "Medium", "High"], total_demo
+        )
+    })
+
+    submission = pd.DataFrame({
+        "transaction_id": df["transaction_id"],
+        "fraud": df["predicted_fraud"]
+    })
+
+    return submission, df
 
 
 @st.cache_data
 def load_tuning():
-    # Uses your catboost_tuning_results.csv if it is next to app.py,
-    # otherwise falls back to the values from your tuning run.
     fallback = pd.DataFrame([
         [1, 4, 0.03, 5, "None", 0.150965, 0.271917, 0.470437, 0.344633, 106.5],
         [2, 5, 0.04, 5, "None", 0.157929, 0.282787, 0.443445, 0.345345, 92.2],
@@ -304,15 +339,12 @@ def load_tuning():
                 return d
         except Exception:
             pass
+
     return fallback
 
 
-try:
-    submission, df = load_data()
-except Exception as error:
-    st.error(f"Could not load prediction files: {error}")
-    st.stop()
-
+# INITIALIZE DASHBOARD DATA
+submission, df = load_data()
 tuning = load_tuning()
 
 total = len(df)
@@ -322,7 +354,7 @@ fraud_percentage = fraud_count / total * 100 if total else 0
 
 
 # ==========================================
-# HERO
+# HERO BANNER
 # ==========================================
 
 st.markdown(
