@@ -1,0 +1,6 @@
+pandas
+numpy
+catboost
+scikit-learn
+streamlit
+plotly

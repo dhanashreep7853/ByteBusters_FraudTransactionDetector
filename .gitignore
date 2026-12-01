@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
+.vscode/
+.streamlit/secrets.toml
+# Competition dataset - do not publish without permission
+train.csv
+test.csv
+sample_submission.csv
+
+# Generated prediction files
+predictions.csv
+test_prediction_analysis.csv
+best_catboost_oof.csv
+complete_fraud_detection.csv
